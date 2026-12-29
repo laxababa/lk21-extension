@@ -2,6 +2,8 @@ package lk21.core
 
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
+import org.jsoup.nodes.Node
+import org.jsoup.nodes.TextNode
 
 /**
  * Raw selectors of the live site are NOT verified, so cards are located structurally:
@@ -47,7 +49,7 @@ class ListingParser(private val base: String) {
         ).mapNotNull { Text.clean(it) }.firstOrNull() ?: return null
 
         val genreText = card.select("[class*=genre], [itemprop=genre]").text()
-        val fullText = Text.clean(card.text()) ?: return null
+        val fullText = Text.clean(spacedText(card)) ?: return null
         val badges = fullText.replace(title, " ").trim()
         val genres = Text.clean(genreText)?.split(Regex("""\s*[,/]\s*"""))?.filter { it.isNotBlank() }
             ?: trailingGenres(badges)
@@ -72,6 +74,21 @@ class ListingParser(private val base: String) {
             rating = Text.rating(leadingRating.find(badges)?.groupValues?.get(1)),
             genres = genres,
         )
+    }
+
+    /** Like text(), but adjacent inline badges ("HD""01:31") do not get glued together. */
+    private fun spacedText(node: Node): String = when (node) {
+        is TextNode -> node.text()
+        else -> node.childNodes().joinToString(" ") { spacedText(it) }
+    }
+
+    /** Short facts about a page that produced no films, to show in the app's error. */
+    fun diagnose(document: Document): String {
+        val links = document.select("a[href]")
+        val films = links.mapNotNull { Urls.detailPath(base, it.attr("href")) }.distinct().size
+        val main = if (document.selectFirst("main") != null) 1 else 0
+        val title = Text.clean(document.title())?.take(20) ?: "-"
+        return "a=${links.size} film=$films main=$main img=${document.select("img").size} $title"
     }
 
     /** Words after the runtime, e.g. "7.5 2026 HD 01:31 Action, Crime". */

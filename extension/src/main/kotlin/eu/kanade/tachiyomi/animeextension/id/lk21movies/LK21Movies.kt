@@ -27,6 +27,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import java.io.IOException
 
 class LK21Movies : AnimeHttpSource(), ConfigurableAnimeSource {
     override val name = "LK21 Movies"
@@ -81,20 +82,37 @@ class LK21Movies : AnimeHttpSource(), ConfigurableAnimeSource {
     }
 
     private fun document(response: Response): Document = response.use {
-        if (!it.isSuccessful) throw Exception("HTTP ${it.code}")
+        if (!it.isSuccessful) throw SourceError("HTTP ${it.code}")
         val body = it.body
         val mime = body.contentType()?.subtype
-        if (mime != null && !mime.contains("html")) throw Exception("Respons bukan HTML: $mime")
+        if (mime != null && !mime.contains("html")) throw SourceError("Respons bukan HTML: $mime")
         Jsoup.parse(body.string(), it.request.url.toString())
     }
 
-    private fun listing(response: Response): AnimesPage {
+    private fun listing(response: Response): AnimesPage = visible { readListing(response) }
+
+    /**
+     * The app hides the text of ordinary exceptions behind a generic message, but shows
+     * a short IOException message. Convert everything, including linkage errors.
+     */
+    private fun <T> visible(block: () -> T): T = try {
+        block()
+    } catch (e: IOException) {
+        throw e
+    } catch (e: Throwable) {
+        throw SourceError("${e.javaClass.simpleName}: ${e.message}".take(80))
+    }
+
+    private class SourceError(message: String) : IOException(message)
+
+    private fun readListing(response: Response): AnimesPage {
         val document = document(response)
         remember(Catalog.discover(baseUrl, document))
         val number = Regex("""/page/(\d+)""").find(response.request.url.encodedPath)?.groupValues?.get(1)?.toInt() ?: 1
-        val result = ListingParser(baseUrl).parse(document, number)
+        val parser = ListingParser(baseUrl)
+        val result = parser.parse(document, number)
         if (result.items.isEmpty() && number == 1) {
-            throw Exception("Tidak ada film yang terbaca. Struktur situs mungkin berubah; coba buka di WebView.")
+            throw SourceError("0 film. ${parser.diagnose(document)}".take(80))
         }
         val animes = result.items.map { movie ->
             SAnime.create().apply {
@@ -108,7 +126,7 @@ class LK21Movies : AnimeHttpSource(), ConfigurableAnimeSource {
     }
 
     override fun animeDetailsParse(response: Response): SAnime =
-        toAnime(DetailParser(baseUrl).parse(document(response)))
+        visible { toAnime(DetailParser(baseUrl).parse(document(response))) }
 
     private fun toAnime(movie: MovieDetail) = SAnime.create().apply {
         title = movie.title

@@ -32,6 +32,13 @@ class CoreTest {
         assertEquals(false, ListingParser(base).parse(Jsoup.parse("{\"not\":\"html\"}"), 1).hasNextPage)
     }
 
+    @Test fun gluedBadgesAreStillRead() {
+        val html = "<div><a href='/a-film-2025'><img alt='A Film (2025)'><span>7.5</span><span>2025</span>" +
+            "<span>HD</span><span>01:31</span></a></div>"
+        val film = ListingParser(base).parse(Jsoup.parse(html), 1).items.single()
+        assertEquals(7.5, film.rating!!, 0.001)
+    }
+
     @Test fun nextPageFromLink() = assertEquals(
         true, ListingParser(base).parse(Jsoup.parse("<a href='/latest/page/3'>3</a>"), 2).hasNextPage,
     )

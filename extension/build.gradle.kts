@@ -11,8 +11,8 @@ android {
         applicationId = "eu.kanade.tachiyomi.animeextension.id.lk21movies"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "16.1"
+        versionCode = 2
+        versionName = "16.2"
     }
 
     val store = System.getenv("KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
