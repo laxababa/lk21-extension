@@ -10,5 +10,6 @@ kotlin {
 dependencies {
     implementation("org.jetbrains.kotlin:kotlin-stdlib:2.2.0")
     implementation("org.jsoup:jsoup:1.23.2")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
     testImplementation("junit:junit:4.13.2")
 }

@@ -19,7 +19,11 @@ import lk21.core.DetailParser
 import lk21.core.FilterLink
 import lk21.core.ListingParser
 import lk21.core.MovieDetail
+import lk21.core.MovieItem
+import lk21.core.Search
 import lk21.core.Urls
+import okhttp3.CookieJar
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -55,31 +59,78 @@ class LK21Movies : AnimeHttpSource(), ConfigurableAnimeSource {
     override fun latestUpdatesRequest(page: Int) = page(Catalog.pagePath(Catalog.LATEST, page))
     override fun latestUpdatesParse(response: Response) = listing(response)
 
-    override fun searchAnimeRequest(page: Int, query: String, filters: AnimeFilterList): Request {
+    override fun searchAnimeRequest(page: Int, query: String, filters: AnimeFilterList): Request = visible {
         val text = query.trim()
-        if (text.isNotEmpty()) {
-            // Site search is unverified. Only a film link from this source can be opened.
-            val path = Urls.detailPath(baseUrl, text)?.takeIf { text.startsWith("https://") }
-                ?: throw UnsupportedOperationException(
-                    "Pencarian judul belum didukung. Kosongkan kolom dan pakai Filter, atau tempel URL film.",
-                )
-            return page(path).newBuilder().tag(String::class.java, DIRECT).build()
+        when {
+            text.startsWith("https://") -> {
+                val path = Urls.detailPath(baseUrl, text) ?: throw SourceError("URL film tidak dikenali")
+                page(path).newBuilder().tag(String::class.java, DIRECT).build()
+            }
+            text.isNotEmpty() -> {
+                val url = "$baseUrl/search".toHttpUrl().newBuilder().addQueryParameter("s", text).build()
+                page("/search").newBuilder().url(url).tag(SearchQuery::class.java, SearchQuery(text, page)).build()
+            }
+            else -> filtered(page, filters)
         }
+    }
+
+    private fun filtered(page: Int, filters: AnimeFilterList): Request {
         var section = Catalog.POPULAR
         val selected = mutableListOf<FilterLink>()
         filters.filterIsInstance<LinkFilter>().forEach { filter ->
             val link = filter.selected() ?: return@forEach
             if (filter.isSection) section = link.path else selected += link
         }
+        if (selected.size > 1) throw SourceError("Pilih satu saja: genre, negara, ATAU tahun")
         return page(Catalog.pagePath(Catalog.choose(section, selected), page))
     }
 
-    override fun searchAnimeParse(response: Response): AnimesPage {
-        if (response.request.tag(String::class.java) != DIRECT) return listing(response)
-        val path = response.request.url.encodedPath.trimEnd('/')
-        val detail = DetailParser(baseUrl).parse(document(response))
-        return AnimesPage(listOf(toAnime(detail).apply { url = path }), false)
+    override fun searchAnimeParse(response: Response): AnimesPage = visible {
+        val search = response.request.tag(SearchQuery::class.java)
+        when {
+            search != null -> searchResults(response, search)
+            response.request.tag(String::class.java) != DIRECT -> listing(response)
+            else -> {
+                val path = response.request.url.encodedPath.trimEnd('/')
+                val detail = DetailParser(baseUrl).parse(document(response))
+                AnimesPage(listOf(toAnime(detail).apply { url = path }), false)
+            }
+        }
     }
+
+    /**
+     * Calls the API named by the source page. It may be a third-party domain, so it gets
+     * no cookies and no redirects: only the query, User-Agent and Referer.
+     */
+    private fun searchResults(response: Response, search: SearchQuery): AnimesPage {
+        val referer = response.request.url.toString()
+        val api = Search.apiUrl(document(response)) ?: throw SourceError("Alamat pencarian tidak ada di halaman")
+        val url = api.toHttpUrl().newBuilder()
+            .addQueryParameter("s", search.text)
+            .addQueryParameter("page", search.page.toString())
+            .build()
+        val request = GET(url.toString(), headers.newBuilder().set("Referer", referer).build())
+        val anonymous = network.client.newBuilder()
+            .cookieJar(CookieJar.NO_COOKIES)
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .build()
+        val body = anonymous.newCall(request).execute().use {
+            if (!it.isSuccessful) throw SourceError("Pencarian: HTTP ${it.code} dari ${url.host}".take(80))
+            it.body.string()
+        }
+        val result = Search.parse(baseUrl, body, search.page)
+        return AnimesPage(result.items.map(::toEntry), result.hasNextPage)
+    }
+
+    private fun toEntry(movie: MovieItem) = SAnime.create().apply {
+        url = movie.path
+        title = movie.title
+        thumbnail_url = movie.posterUrl
+        genre = movie.genres.joinToString().ifEmpty { null }
+    }
+
+    private class SearchQuery(val text: String, val page: Int)
 
     private fun document(response: Response): Document = response.use {
         if (!it.isSuccessful) throw SourceError("HTTP ${it.code}")
@@ -114,14 +165,7 @@ class LK21Movies : AnimeHttpSource(), ConfigurableAnimeSource {
         if (result.items.isEmpty() && number == 1) {
             throw SourceError("0 film. ${parser.diagnose(document)}".take(80))
         }
-        val animes = result.items.map { movie ->
-            SAnime.create().apply {
-                url = movie.path
-                title = movie.title
-                thumbnail_url = movie.posterUrl
-                genre = movie.genres.joinToString().ifEmpty { null }
-            }
-        }
+        val animes = result.items.map(::toEntry)
         return AnimesPage(animes, result.hasNextPage)
     }
 

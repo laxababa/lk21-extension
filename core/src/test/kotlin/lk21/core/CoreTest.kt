@@ -39,6 +39,34 @@ class CoreTest {
         assertEquals(7.5, film.rating!!, 0.001)
     }
 
+    @Test fun searchEndpointComesFromThePage() {
+        fun api(value: String) = Search.apiUrl(Jsoup.parse("<body data-search_url='$value'>"))
+        assertEquals("https://s.example/search.php", api("https://s.example/"))
+        for (bad in listOf("http://s.example/", "https://127.0.0.1/", "https://localhost/", "javascript:x", "")) {
+            assertNull(api(bad))
+        }
+        assertNull(Search.apiUrl(Jsoup.parse("<body>")))
+    }
+
+    @Test fun searchKeepsOnlyFilms() {
+        val json = """{"totalPages":3,"data":[
+            {"slug":"500-days-2009","title":"500 Days (2009)","type":"movie","year":2009,"rating":"7.7","poster":"a.jpg"},
+            {"slug":"show-2020","title":"Show","type":"series"},
+            {"slug":"other-2021","title":"Other","episode":4},
+            {"slug":"bad-2022","title":"Bad","genres":["vivamax"]}]}"""
+        val result = Search.parse(base, json, 1)
+        assertEquals(listOf("/500-days-2009"), result.items.map { it.path })
+        assertEquals("https://poster.assetsy.de/wp-content/uploads/a.jpg", result.items[0].posterUrl)
+        assertEquals(true, result.hasNextPage)
+        assertEquals(0, Search.parse(base, """{"data":[]}""", 1).items.size)
+    }
+
+    @Test fun searchReportsUnexpectedShapes() {
+        for (bad in listOf("<html>", "[]", """{"x":1}""", """{"data":[{"foo":1}]}""")) {
+            assertThrows(Exception::class.java) { Search.parse(base, bad, 1) }
+        }
+    }
+
     @Test fun nextPageFromLink() = assertEquals(
         true, ListingParser(base).parse(Jsoup.parse("<a href='/latest/page/3'>3</a>"), 2).hasNextPage,
     )

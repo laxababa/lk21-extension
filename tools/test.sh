@@ -9,7 +9,7 @@ if [ -z "$G" ]; then
 fi
 CP=$(find "$G/lib" -name '*.jar' | tr '\n' ':')
 OUT=$(mktemp -d)
-LIBS=$(find "$G/lib" -name 'jsoup-*.jar' -o -name 'junit-4*.jar' -o -name 'hamcrest-core-*.jar' -o -name 'kotlin-stdlib-[0-9]*.jar' | tr '\n' ':')
+LIBS=$(find "$G/lib" -name 'jsoup-*.jar' -o -name 'junit-4*.jar' -o -name 'hamcrest-core-*.jar' -o -name 'kotlin-stdlib-[0-9]*.jar' -o -name 'kotlinx-serialization-*.jar' | tr '\n' ':')
 java -cp "$CP" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -jvm-target 17 \
   -classpath "$LIBS" -d "$OUT" core/src/main/kotlin core/src/test/kotlin
 java -cp "$OUT:$LIBS:core/src/test/resources" org.junit.runner.JUnitCore lk21.core.CoreTest

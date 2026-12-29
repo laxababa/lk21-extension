@@ -11,8 +11,8 @@ android {
         applicationId = "eu.kanade.tachiyomi.animeextension.id.lk21movies"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "16.2"
+        versionCode = 3
+        versionName = "16.3"
     }
 
     val store = System.getenv("KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
@@ -51,5 +51,6 @@ dependencies {
     compileOnly("com.squareup.okhttp3:okhttp:5.1.0")
     compileOnly("org.jsoup:jsoup:1.23.2")
     compileOnly("com.github.mihonapp:injekt:91edab2317")
+    compileOnly("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
     compileOnly("androidx.preference:preference-ktx:1.2.1")
 }

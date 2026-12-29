@@ -13,7 +13,7 @@ Only `core/` is tested (11 tests, synthetic fixtures). Download: Actions > lates
 | Genre | Action, Horror built in; more are picked up from site links |
 | Country, year, recommendation/rating/comment sections | Appear only if the site links them |
 | Combined filters | Not supported (route unverified) |
-| Title search | Not supported; pasting a film URL works |
+| Title search | Implemented via the site search page; unconfirmed. Pasting a film URL works |
 | Play / episodes | None, by design |
 
 See INSTALLATION.md to build.
