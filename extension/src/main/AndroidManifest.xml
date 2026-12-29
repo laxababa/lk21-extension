@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-feature android:name="tachiyomi.animeextension" />
+    <application android:label="Aniyomi: LK21 Movies" android:allowBackup="false">
+        <meta-data android:name="tachiyomi.animeextension.class" android:value=".LK21Movies" />
+        <meta-data android:name="tachiyomi.animeextension.nsfw" android:value="0" />
+        <meta-data android:name="tachiyomix.extensionLib" android:value="16" />
+    </application>
+</manifest>

@@ -1,0 +1,44 @@
+name: Build APK
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.14.3"
+      - name: Unit tests
+        run: ./tools/test.sh
+      - name: Restore signing key, if provided
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          fi
+      - name: Build
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle :extension:assembleRelease
+      - name: Verify APK
+        run: |
+          APK=LK21-Movies-Aurora-v1.0.apk
+          cp extension/build/outputs/apk/release/*.apk "$APK"
+          BT="$ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)"
+          "$BT/aapt2" dump badging "$APK"
+          "$BT/apksigner" verify --print-certs "$APK"
+          unzip -l "$APK" | grep classes.dex
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LK21-Movies-Aurora
+          path: LK21-Movies-Aurora-v1.0.apk
