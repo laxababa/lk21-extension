@@ -46,7 +46,7 @@ kotlin {
 
 dependencies {
     // All provided by the host app at runtime.
-    compileOnly("com.github.aniyomiorg:extensions-lib:16")
+    compileOnly(project(":extensions-lib"))
     compileOnly("org.jetbrains.kotlin:kotlin-stdlib:2.2.0")
     compileOnly("com.squareup.okhttp3:okhttp:5.1.0")
     compileOnly("org.jsoup:jsoup:1.23.2")

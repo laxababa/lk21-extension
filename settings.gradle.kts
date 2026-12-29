@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "lk21-movies"
-include(":core", ":extension")
+include(":core", ":extensions-lib", ":extension")
