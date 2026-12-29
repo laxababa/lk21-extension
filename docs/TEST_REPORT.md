@@ -11,4 +11,4 @@ Time: 0.277
 OK (11 tests)
 
 ```
-Not run: Android compile, live integration, 403/429 and redirect interceptor tests, framework/loader tests, device tests.
+Android compile passes in GitHub Actions. Not run: live integration, 403/429 and redirect interceptor tests, framework/loader tests, device tests.

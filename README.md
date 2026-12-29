@@ -3,8 +3,8 @@
 Metadata-only movie catalog, Indonesian. No playback, video extraction or downloading.
 The source site, LK21, is widely reported as an unlicensed streaming site.
 
-**Status: untested on Android. No APK has been built yet; the Android module has never been compiled.**
-Only `core/` is tested (`./tools/test.sh`, 11 tests, synthetic fixtures).
+**Status: the APK builds in GitHub Actions; it has not been installed or run on a device.**
+Only `core/` is tested (11 tests, synthetic fixtures). Download: Actions > latest Build APK run > artifact.
 
 | Feature | State |
 |---|---|
