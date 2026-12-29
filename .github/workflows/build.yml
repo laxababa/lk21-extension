@@ -15,7 +15,7 @@ jobs:
         with:
           gradle-version: "8.14.3"
       - name: Unit tests
-        run: ./tools/test.sh
+        run: gradle :core:test
       - name: Restore signing key, if provided
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
